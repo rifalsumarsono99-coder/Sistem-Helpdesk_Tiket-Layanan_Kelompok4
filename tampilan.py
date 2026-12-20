@@ -56,15 +56,34 @@ def tampilkan_detail(tiket):
     print("-" * 45)
 
 
+
 def tampilkan_menu():
     print("\n" + "=" * 45)
     print("   SISTEM HELPDESK / TIKET LAYANAN")
     print("=" * 45)
+
+    print("\n--- Tiket ---")
     print("1. Tambah tiket baru")
     print("2. Tampilkan semua tiket")
     print("3. Cari tiket")
     print("4. Update status tiket")
     print("5. Filter tiket berdasarkan jenis masalah")
     print("6. Hapus tiket")
-    print("7. Muat data contoh (untuk demo)")
+
+    print("\n--- Riwayat ---")
+    print("7. Tampilkan seluruh riwayat")
+    print("8. Riwayat per tiket")
+    print("9. Riwayat terbaru (N terakhir)")
+
+    print("\n--- Undo ---")
+    print("10. Undo aksi terakhir")
+    print("11. Lihat aksi terakhir")
+
+    print("\n--- Antrean Laporan ---")
+    print("12. Laporkan masalah (masuk antrean)")
+    print("13. Catat laporan berikutnya menjadi tiket")
+    print("14. Lihat antrean laporan")
+
+    print("\n--- Lainnya ---")
+    print("15. Muat data contoh (untuk demo)")
     print("0. Keluar")
