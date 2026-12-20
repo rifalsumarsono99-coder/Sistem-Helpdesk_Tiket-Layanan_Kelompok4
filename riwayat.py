@@ -1,122 +1,158 @@
 """
-riwayat.py
-Tahap 2: Riwayat penanganan tiket dengan Doubly Linked List buatan sendiri.
-
-Rantai riwayat HARUS linked list (tidak boleh list/deque/dict bawaan).
-Satu node menyimpan satu dict catatan riwayat.
-
-Catatan riwayat hanya bertambah (append-only): tidak pernah diubah/dihapus.
+tampilan.py
+Fungsi-fungsi untuk menampilkan data di terminal (tidak mengubah data).
 """
 
-from datetime import datetime
-
-AKSI_RIWAYAT = ("TAMBAH", "UBAH_STATUS", "HAPUS", "UNDO", "TAMBAH_ANTREAN")
+KOLOM_TABEL = ["No", "Kode", "Nama Pelapor", "Jenis Masalah", "Prioritas", "Status"]
 
 
-class Node:
-    """Satu simpul: menyimpan data dan pointer ke node sebelum/sesudahnya."""
-
-    def __init__(self, data):
-        self.data = data
-        self.prev = None
-        self.next = None
-
-
-class DoublyLinkedList:
-    """Doubly Linked List dengan pointer head dan tail."""
-
-    def __init__(self):
-        self.head = None
-        self.tail = None
-        self._ukuran = 0
-
-    def insert_akhir(self, data):
-        """Tambah node di akhir. O(1) karena ada pointer tail."""
-        node_baru = Node(data)
-        if self.tail is None:          # list masih kosong
-            self.head = node_baru
-            self.tail = node_baru
-        else:
-            node_baru.prev = self.tail
-            self.tail.next = node_baru
-            self.tail = node_baru
-        self._ukuran += 1
-
-    def ukuran(self):
-        return self._ukuran
-
-    def is_empty(self):
-        return self.head is None
-
-    def iter_maju(self):
-        """Traversal dari head (terlama) ke tail (terbaru) lewat pointer next."""
-        sekarang = self.head
-        while sekarang is not None:
-            yield sekarang.data
-            sekarang = sekarang.next
-
-    def iter_mundur(self, batas=None):
-        """Traversal dari tail (terbaru) mundur lewat pointer prev.
-        Jika 'batas' diisi, berhenti setelah sebanyak itu catatan."""
-        sekarang = self.tail
-        terambil = 0
-        while sekarang is not None and (batas is None or terambil < batas):
-            yield sekarang.data
-            sekarang = sekarang.prev
-            terambil += 1
+def potong(teks, lebar):
+    """Potong teks yang terlalu panjang agar kolom tabel tetap rapi."""
+    teks = str(teks)
+    if len(teks) <= lebar:
+        return teks
+    return teks[:lebar - 3] + "..."
 
 
-# Satu-satunya objek riwayat untuk seluruh program
-daftar_riwayat = DoublyLinkedList()
+# ---------------------------------------------------------------------------
+# Tiket (Tahap 1)
+# ---------------------------------------------------------------------------
+
+def tampilkan_tabel(daftar_tiket):
+    """Cetak tabel tiket (tanpa kolom deskripsi), lebar kolom menyesuaikan isi."""
+    baris_data = []
+    for nomor, tiket in enumerate(daftar_tiket, start=1):
+        baris_data.append([
+            str(nomor),
+            tiket["kode_tiket"],
+            tiket["nama_pelapor"],
+            tiket["jenis_masalah"],
+            f"[{tiket['prioritas'].upper()}]",
+            f"[{tiket['status'].upper()}]",
+        ])
+
+    lebar = []
+    for indeks, judul in enumerate(KOLOM_TABEL):
+        lebar_isi = [len(baris[indeks]) for baris in baris_data]
+        lebar.append(max([len(judul)] + lebar_isi))
+
+    def format_baris(isi):
+        return " | ".join(teks.ljust(lebar[i]) for i, teks in enumerate(isi))
+
+    garis = "-+-".join("-" * w for w in lebar)
+    print(format_baris(KOLOM_TABEL))
+    print(garis)
+    for baris in baris_data:
+        print(format_baris(baris))
+    print(garis)
 
 
-def catat_riwayat(aksi, kode_tiket, nama_pelapor, nilai_lama, nilai_baru,
-                  aksi_dibatalkan="-"):
-    """SATU fungsi pencatatan, dipanggil dari semua fitur yang mengubah data."""
-    catatan = {
-        "no_urut": daftar_riwayat.ukuran() + 1,   # naik otomatis, tidak pernah duplikat
-        "aksi": aksi,
-        "kode_tiket": kode_tiket,
-        "nama_pelapor": nama_pelapor,
-        "nilai_lama": nilai_lama,
-        "nilai_baru": nilai_baru,
-        "waktu": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "aksi_dibatalkan": aksi_dibatalkan,
-    }
-    daftar_riwayat.insert_akhir(catatan)
-    return catatan
+def tampilkan_ringkasan(ringkasan):
+    print(f"Total tiket: {ringkasan['total']} | "
+          f"Menunggu: {ringkasan['Menunggu']} | "
+          f"Diproses: {ringkasan['Diproses']} | "
+          f"Selesai: {ringkasan['Selesai']}")
 
 
-def hitung_ringkasan_aksi():
-    """Jumlah catatan per jenis aksi (dihitung lewat traversal)."""
-    ringkasan = {aksi: 0 for aksi in AKSI_RIWAYAT}
-    for catatan in daftar_riwayat.iter_maju():
-        ringkasan[catatan["aksi"]] += 1
-    ringkasan["total"] = daftar_riwayat.ukuran()
-    return ringkasan
+def tampilkan_detail(tiket):
+    """Detail lengkap satu tiket (termasuk deskripsi)."""
+    print("-" * 45)
+    print(f"Kode Tiket    : {tiket['kode_tiket']}")
+    print(f"Nama Pelapor  : {tiket['nama_pelapor']}")
+    print(f"Jenis Masalah : {tiket['jenis_masalah']}")
+    print(f"Deskripsi     : {tiket['deskripsi']}")
+    print(f"Prioritas     : [{tiket['prioritas'].upper()}]")
+    print(f"Status        : [{tiket['status'].upper()}]")
+    print("-" * 45)
 
 
-def iter_riwayat_tiket(kode_tiket):
-    """Catatan milik satu kode tiket (exact match), urut terlama ke terbaru.
-    Tetap bekerja untuk tiket yang sudah dihapus dari daftar tiket."""
-    for catatan in daftar_riwayat.iter_maju():
-        if catatan["kode_tiket"] == kode_tiket:
-            yield catatan
+# ---------------------------------------------------------------------------
+# Riwayat (Tahap 2). Dicetak baris demi baris saat traversal linked list,
+# jadi riwayat tidak perlu disalin ke list lain. Lebar kolom tetap.
+# ---------------------------------------------------------------------------
+
+FORMAT_RIWAYAT = "{:<4} {:<19} {:<18} {:<10} {:<16} {:<17} {:<17}"
 
 
-def hitung_riwayat_tiket(kode_tiket):
-    jumlah = 0
-    for _ in iter_riwayat_tiket(kode_tiket):
-        jumlah += 1
-    return jumlah
+def cetak_header_riwayat():
+    judul = FORMAT_RIWAYAT.format("No", "Waktu", "Aksi", "Kode", "Pelapor", "Nilai Lama", "Nilai Baru")
+    print(judul)
+    print("-" * len(judul))
 
 
-def validasi_jumlah(teks):
-    """Validasi N untuk R4: harus bilangan bulat > 0."""
-    try:
-        jumlah = int(teks.strip())
-    except ValueError:
-        return None, "Jumlah harus berupa angka bulat lebih dari 0."
-    if jumlah <= 0:
-        return None, "Jumlah harus berupa angka bulat lebih dari 0."
-    return jumlah, None
+def cetak_baris_riwayat(catatan):
+    aksi = catatan["aksi"]
+    if aksi == "UNDO":
+        aksi = f"UNDO ({catatan['aksi_dibatalkan']})"
+    print(FORMAT_RIWAYAT.format(
+        catatan["no_urut"],
+        catatan["waktu"],
+        potong(aksi, 18),
+        potong(catatan["kode_tiket"], 10),
+        potong(catatan["nama_pelapor"], 16),
+        potong(catatan["nilai_lama"], 17),
+        potong(catatan["nilai_baru"], 17),
+    ))
+
+
+def cetak_ringkasan_riwayat(ringkasan):
+    print(f"Ringkasan: TAMBAH {ringkasan['TAMBAH']} | "
+          f"UBAH_STATUS {ringkasan['UBAH_STATUS']} | "
+          f"HAPUS {ringkasan['HAPUS']} | "
+          f"UNDO {ringkasan['UNDO']} | "
+          f"TAMBAH_ANTREAN {ringkasan['TAMBAH_ANTREAN']} | "
+          f"Total {ringkasan['total']}")
+
+
+# ---------------------------------------------------------------------------
+# Antrean laporan (Tahap 4)
+# ---------------------------------------------------------------------------
+
+def tampilkan_detail_laporan(laporan):
+    print("-" * 45)
+    print(f"No. Laporan   : {laporan['no_laporan']}")
+    print(f"Nama Pelapor  : {laporan['nama_pelapor']}")
+    print(f"Jenis Masalah : {laporan['jenis_masalah']}")
+    print(f"Prioritas     : [{laporan['prioritas'].upper()}]")
+    print(f"Deskripsi     : {laporan['deskripsi']}")
+    print("-" * 45)
+
+
+def tampilkan_tabel_antrean(isi_antrean):
+    """isi_antrean: hasil Queue.to_list() (depan ke belakang)."""
+    print(f"{'Posisi':<7} | {'No. Laporan':<11} | {'Nama Pelapor':<20} | Jenis Masalah")
+    print("-" * 64)
+    for posisi, laporan in enumerate(isi_antrean, start=1):
+        print(f"{posisi:<7} | {laporan['no_laporan']:<11} | "
+              f"{potong(laporan['nama_pelapor'], 20):<20} | {laporan['jenis_masalah']}")
+
+
+# ---------------------------------------------------------------------------
+# Menu
+# ---------------------------------------------------------------------------
+
+def tampilkan_menu():
+    print("\n" + "=" * 50)
+    print("   SISTEM HELPDESK / TIKET LAYANAN")
+    print("=" * 50)
+    print("--- Tiket ---")
+    print(" 1. Tambah tiket baru")
+    print(" 2. Tampilkan semua tiket")
+    print(" 3. Cari tiket")
+    print(" 4. Update status tiket")
+    print(" 5. Filter tiket berdasarkan jenis masalah")
+    print(" 6. Hapus tiket")
+    print("--- Riwayat ---")
+    print(" 7. Tampilkan seluruh riwayat")
+    print(" 8. Riwayat per tiket")
+    print(" 9. Riwayat terbaru (N terakhir)")
+    print("--- Undo ---")
+    print("10. Undo aksi terakhir")
+    print("11. Lihat aksi terakhir")
+    print("--- Antrean Laporan ---")
+    print("12. Laporkan masalah (masuk antrean)")
+    print("13. Catat laporan berikutnya menjadi tiket")
+    print("14. Lihat antrean laporan")
+    print("--- Lainnya ---")
+    print("15. Muat data contoh (untuk demo)")
+    print(" 0. Keluar")
