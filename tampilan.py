@@ -1,15 +1,25 @@
 """
 tampilan.py
-Fungsi-fungsi untuk menampilkan data tiket di terminal.
+Fungsi-fungsi untuk menampilkan data di terminal (tidak mengubah data).
 """
-
-from tiket import ALUR_STATUS
 
 KOLOM_TABEL = ["No", "Kode", "Nama Pelapor", "Jenis Masalah", "Prioritas", "Status"]
 
 
+def potong(teks, lebar):
+    """Potong teks yang terlalu panjang agar kolom tabel tetap rapi."""
+    teks = str(teks)
+    if len(teks) <= lebar:
+        return teks
+    return teks[:lebar - 3] + "..."
+
+
+# ---------------------------------------------------------------------------
+# Tiket (Tahap 1)
+# ---------------------------------------------------------------------------
+
 def tampilkan_tabel(daftar_tiket):
-    """Cetak tabel tiket (tanpa kolom deskripsi) dengan lebar kolom menyesuaikan isi."""
+    """Cetak tabel tiket (tanpa kolom deskripsi), lebar kolom menyesuaikan isi."""
     baris_data = []
     for nomor, tiket in enumerate(daftar_tiket, start=1):
         baris_data.append([
@@ -56,34 +66,15 @@ def tampilkan_detail(tiket):
     print("-" * 45)
 
 
-
 def tampilkan_menu():
-    print("\n" + "=" * 45)
+    print("\n" + "=" * 50)
     print("   SISTEM HELPDESK / TIKET LAYANAN")
     print("=" * 45)
-
-    print("\n--- Tiket ---")
     print("1. Tambah tiket baru")
     print("2. Tampilkan semua tiket")
     print("3. Cari tiket")
     print("4. Update status tiket")
     print("5. Filter tiket berdasarkan jenis masalah")
     print("6. Hapus tiket")
-
-    print("\n--- Riwayat ---")
-    print("7. Tampilkan seluruh riwayat")
-    print("8. Riwayat per tiket")
-    print("9. Riwayat terbaru (N terakhir)")
-
-    print("\n--- Undo ---")
-    print("10. Undo aksi terakhir")
-    print("11. Lihat aksi terakhir")
-
-    print("\n--- Antrean Laporan ---")
-    print("12. Laporkan masalah (masuk antrean)")
-    print("13. Catat laporan berikutnya menjadi tiket")
-    print("14. Lihat antrean laporan")
-
-    print("\n--- Lainnya ---")
-    print("15. Muat data contoh (untuk demo)")
+    print("7. Muat data contoh (untuk demo)")
     print("0. Keluar")
