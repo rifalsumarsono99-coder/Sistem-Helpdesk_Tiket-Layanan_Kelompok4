@@ -1,14 +1,24 @@
 """
 main.py
-Entry point sistem Helpdesk (Tahap 1: Array & Struct).
+Entry point sistem Helpdesk (Tahap 1-4).
 Jalankan dengan: python main.py
+
+Pembagian modul:
+  tiket.py    - data & validasi tiket (Array of Struct)
+  riwayat.py  - riwayat penanganan (Doubly Linked List)
+  undo.py     - undo perubahan (Stack)
+  antrean.py  - antrean laporan masuk (Queue)
+  tampilan.py - semua pencetakan ke terminal
 """
 
 import tiket as t
 import tampilan
+import riwayat
+import undo
+import antrean
 
 # Seluruh data tiket disimpan di list ini (Array of Struct).
-# Data hilang saat program ditutup (disengaja untuk Tahap 1).
+# Data hilang saat program ditutup (disengaja).
 daftar_tiket = []
 
 
@@ -36,25 +46,46 @@ def minta_konfirmasi(prompt):
         print("  [!] Masukkan 'y' atau 'n'.")
 
 
+def validasi_nama(teks):
+    return t.validasi_tidak_kosong(teks, "Nama pelapor")
+
+
+def validasi_deskripsi(teks):
+    return t.validasi_tidak_kosong(teks, "Deskripsi")
+
+
+def validasi_kata_kunci(teks):
+    return t.validasi_tidak_kosong(teks, "Kata kunci")
+
+
 # ---------------------------------------------------------------------------
-# Fitur 1 - 6
+# Aksi yang mengubah data: fungsi inti (tiket.py) + riwayat + undo.
+# Dipakai oleh F1 dan menu contoh agar pencatatan tidak disalin-salin.
+# ---------------------------------------------------------------------------
+
+def tambah_tiket_tercatat(kode, nama, jenis, deskripsi, prioritas):
+    tiket = t.buat_dan_tambah_tiket(daftar_tiket, kode, nama, jenis, deskripsi, prioritas)
+    riwayat.catat_riwayat("TAMBAH", kode, nama, "-", t.ringkasan_tiket(tiket))
+    undo.rekam_undo("TAMBAH", kode, "-")
+    return tiket
+
+
+# ---------------------------------------------------------------------------
+# Tahap 1: Fitur F1 - F6
 # ---------------------------------------------------------------------------
 
 def menu_tambah_tiket():
     print("\n--- Tambah Tiket Baru ---")
     kode = minta_input_valid("Kode tiket      : ",
                              lambda x: t.validasi_kode_baru(daftar_tiket, x))
-    nama = minta_input_valid("Nama pelapor    : ",
-                             lambda x: t.validasi_tidak_kosong(x, "Nama pelapor"))
+    nama = minta_input_valid("Nama pelapor    : ", validasi_nama)
     print(f"Pilihan jenis masalah: {', '.join(t.JENIS_MASALAH_VALID)}")
     jenis = minta_input_valid("Jenis masalah   : ", t.validasi_jenis_masalah)
-    deskripsi = minta_input_valid("Deskripsi       : ",
-                                  lambda x: t.validasi_tidak_kosong(x, "Deskripsi"))
+    deskripsi = minta_input_valid("Deskripsi       : ", validasi_deskripsi)
     print(f"Pilihan prioritas: {', '.join(t.PRIORITAS_VALID)}")
     prioritas = minta_input_valid("Prioritas       : ", t.validasi_prioritas)
 
-    tiket_baru = t.buat_tiket(kode, nama, jenis, deskripsi, prioritas)
-    t.tambah_tiket(daftar_tiket, tiket_baru)
+    tambah_tiket_tercatat(kode, nama, jenis, deskripsi, prioritas)
     print(f"\nTiket {kode} dari {nama} berhasil dicatat.")
 
 
@@ -77,8 +108,7 @@ def menu_cari_tiket():
         if mode not in ("1", "2"):
             print("  [!] Pilih 1 atau 2.")
 
-    kata_kunci = minta_input_valid(
-        "Kata kunci: ", lambda x: t.validasi_tidak_kosong(x, "Kata kunci"))
+    kata_kunci = minta_input_valid("Kata kunci: ", validasi_kata_kunci)
 
     if mode == "1":
         hasil = t.cari_tiket_by_kode(daftar_tiket, kata_kunci)
@@ -114,6 +144,9 @@ def menu_update_status():
     print(f"Status berikutnya: {status_baru}")
     if minta_konfirmasi("Lanjutkan perubahan status? (y/n): "):
         status_lama, status_baru = t.perbarui_status(tiket)
+        riwayat.catat_riwayat("UBAH_STATUS", kode, tiket["nama_pelapor"],
+                              status_lama, status_baru)
+        undo.rekam_undo("UBAH_STATUS", kode, status_lama)
         print(f"Status tiket {kode} berhasil diperbarui: {status_lama} menjadi {status_baru}.")
     else:
         print("Perubahan status dibatalkan.")
@@ -148,18 +181,167 @@ def menu_hapus_tiket():
 
     tampilan.tampilkan_detail(tiket)
     if minta_konfirmasi("Yakin ingin menghapus tiket ini? (y/n): "):
-        t.hapus_tiket(daftar_tiket, tiket)
-        print(f"Tiket {kode} dari {tiket['nama_pelapor']} berhasil dihapus dari sistem.")
+        salinan = tiket.copy()                       # untuk Undo
+        posisi = t.hapus_tiket(daftar_tiket, tiket)  # posisi dicatat sebelum data hilang
+        riwayat.catat_riwayat("HAPUS", kode, salinan["nama_pelapor"],
+                              t.ringkasan_tiket(salinan), "-")
+        undo.rekam_undo("HAPUS", kode, salinan, posisi)
+        print(f"Tiket {kode} dari {salinan['nama_pelapor']} berhasil dihapus dari sistem.")
     else:
         print("Penghapusan dibatalkan.")
 
 
+# ---------------------------------------------------------------------------
+# Tahap 2: Riwayat (R2 - R4). R1 (pencatatan otomatis) ada di fitur di atas.
+# ---------------------------------------------------------------------------
+
+def menu_riwayat_semua():
+    print("\n--- Seluruh Riwayat ---")
+    if riwayat.daftar_riwayat.is_empty():
+        print("Belum ada riwayat.")
+        return
+    tampilan.cetak_header_riwayat()
+    for catatan in riwayat.daftar_riwayat.iter_maju():     # terlama -> terbaru
+        tampilan.cetak_baris_riwayat(catatan)
+    tampilan.cetak_ringkasan_riwayat(riwayat.hitung_ringkasan_aksi())
+
+
+def menu_riwayat_per_tiket():
+    print("\n--- Riwayat per Tiket ---")
+    kode = minta_input_valid("Kode tiket: ",
+                             lambda x: t.validasi_tidak_kosong(x, "Kode tiket"))
+    jumlah = riwayat.hitung_riwayat_tiket(kode)
+    if jumlah == 0:
+        print(f"Tidak ada riwayat untuk tiket dengan kode '{kode}'.")
+        return
+    print(f"Menampilkan {jumlah} riwayat untuk tiket {kode}.")
+    tampilan.cetak_header_riwayat()
+    for catatan in riwayat.iter_riwayat_tiket(kode):
+        tampilan.cetak_baris_riwayat(catatan)
+
+
+def menu_riwayat_terbaru():
+    print("\n--- Riwayat Terbaru ---")
+    jumlah_diminta = minta_input_valid("Jumlah catatan yang ditampilkan (N): ",
+                                       riwayat.validasi_jumlah)
+    if riwayat.daftar_riwayat.is_empty():
+        print("Belum ada riwayat.")
+        return
+    jumlah_tampil = min(jumlah_diminta, riwayat.daftar_riwayat.ukuran())
+    print(f"Menampilkan {jumlah_tampil} riwayat terbaru.")
+    tampilan.cetak_header_riwayat()
+    for catatan in riwayat.daftar_riwayat.iter_mundur(jumlah_diminta):  # tail -> prev
+        tampilan.cetak_baris_riwayat(catatan)
+
+
+# ---------------------------------------------------------------------------
+# Tahap 3: Undo (U3, U5). U1/U2/U4 ada di undo.py dan fitur Tahap 1.
+# ---------------------------------------------------------------------------
+
+def menu_undo():
+    print("\n--- Undo Aksi Terakhir ---")
+    _, pesan = undo.undo_terakhir(daftar_tiket)
+    print(pesan)
+
+
+def menu_lihat_aksi_terakhir():
+    print("\n--- Lihat Aksi Terakhir ---")
+    deskripsi = undo.deskripsi_aksi_teratas()
+    if deskripsi is None:
+        print("Tidak ada aksi yang bisa dibatalkan.")
+        return
+    print(f"Aksi yang bisa dibatalkan: {undo.jumlah_aksi_undo()}")
+    print(f"Aksi terakhir: {deskripsi}")
+
+
+# ---------------------------------------------------------------------------
+# Tahap 4: Antrean laporan (Q2, Q3, Q5)
+# ---------------------------------------------------------------------------
+
+def menu_laporkan_masalah():
+    print("\n--- Laporkan Masalah (Masuk Antrean) ---")
+    nama = minta_input_valid("Nama pelapor  : ", validasi_nama)
+    print(f"Pilihan jenis masalah: {', '.join(t.JENIS_MASALAH_VALID)}")
+    jenis = minta_input_valid("Jenis masalah : ", t.validasi_jenis_masalah)
+    deskripsi = minta_input_valid("Deskripsi     : ", validasi_deskripsi)
+    print(f"Pilihan prioritas: {', '.join(t.PRIORITAS_VALID)}")
+    prioritas = minta_input_valid("Prioritas     : ", t.validasi_prioritas)
+
+    laporan, posisi = antrean.laporkan_masalah(nama, jenis, deskripsi, prioritas)
+    print(f"Laporan dari {nama} masuk antrean (no. laporan {laporan['no_laporan']}, "
+          f"prioritas {prioritas}, posisi {posisi} di antrean {prioritas}).")
+
+
+def minta_kode_tiket_baru():
+    """Minta kode untuk Q3. Mengembalikan kode valid, atau None jika staf mengetik 'batal'."""
+    while True:
+        teks = input("Kode tiket baru (ketik 'batal' untuk kembali): ").strip()
+        if teks.lower() == "batal":
+            return None
+        kode, pesan_error = t.validasi_kode_baru(daftar_tiket, teks)
+        if pesan_error is None:
+            return kode
+        print(f"  [!] {pesan_error}")
+
+
+def menu_catat_laporan_berikutnya():
+    print("\n--- Catat Laporan Berikutnya Menjadi Tiket ---")
+    laporan = antrean.lihat_laporan_berikutnya()      # front(): hanya MELIHAT
+    if laporan is None:
+        print("Tidak ada laporan dalam antrean.")
+        return
+
+    print("Laporan berikutnya:")
+    tampilan.tampilkan_detail_laporan(laporan)
+    nama = laporan["nama_pelapor"]
+
+    pilihan = ""
+    while pilihan not in ("y", "t", "n"):
+        pilihan = input("y = catat sebagai tiket | t = laporan dibatalkan | n = kembali: ").strip().lower()
+        if pilihan not in ("y", "t", "n"):
+            print("  [!] Masukkan 'y', 't', atau 'n'.")
+
+    if pilihan == "n":
+        print(f"Proses dibatalkan. Laporan dari {nama} tetap menjadi yang berikutnya.")
+    elif pilihan == "t":
+        antrean.keluarkan_laporan_berikutnya()
+        print(f"Laporan dari {nama} dikeluarkan dari antrean (dibatalkan).")
+    else:
+        kode = minta_kode_tiket_baru()                # validasi SEBELUM dequeue()
+        if kode is None:
+            print(f"Proses dibatalkan. Laporan dari {nama} tetap menjadi yang berikutnya.")
+            return
+        antrean.catat_laporan_menjadi_tiket(daftar_tiket, kode)
+        print(f"Laporan dari {nama} dicatat sebagai tiket {kode} berstatus Menunggu.")
+
+
+def menu_lihat_antrean():
+    print("\n--- Antrean Laporan ---")
+    prioritas_depan = antrean.prioritas_berikutnya()
+    if prioritas_depan is None:
+        print("Belum ada laporan dalam antrean.")
+        return
+    for prioritas in antrean.URUTAN_PRIORITAS:
+        antrean_prioritas = antrean.antrean_laporan[prioritas]
+        if antrean_prioritas.is_empty():
+            continue                                   # prioritas kosong tidak ditampilkan
+        print(f"\nAntrean prioritas {prioritas} ({antrean_prioritas.size()} laporan)")
+        tampilan.tampilkan_tabel_antrean(antrean_prioritas.to_list())
+    berikutnya = antrean.lihat_laporan_berikutnya()
+    print(f"\nBerikutnya: no. laporan {berikutnya['no_laporan']} dari "
+          f"{berikutnya['nama_pelapor']} (prioritas {prioritas_depan}).")
+
+
+# ---------------------------------------------------------------------------
+# Data contoh (demo)
+# ---------------------------------------------------------------------------
+
 def menu_muat_data_contoh():
-    """Hanya menambah data contoh yang kodenya belum ada."""
+    """Menambah data contoh lewat jalur yang sama dengan F1 (riwayat & undo ikut tercatat)."""
     ditambah = 0
-    for tiket in t.buat_data_contoh():
-        if t.cari_tiket_by_kode(daftar_tiket, tiket["kode_tiket"]) is None:
-            t.tambah_tiket(daftar_tiket, tiket)
+    for kode, nama, jenis, deskripsi, prioritas in t.buat_data_contoh():
+        if t.cari_tiket_by_kode(daftar_tiket, kode) is None:
+            tambah_tiket_tercatat(kode, nama, jenis, deskripsi, prioritas)
             ditambah += 1
     print(f"{ditambah} data contoh dimuat.")
 
@@ -176,7 +358,15 @@ def main():
         "4": menu_update_status,
         "5": menu_filter_jenis,
         "6": menu_hapus_tiket,
-        "7": menu_muat_data_contoh,
+        "7": menu_riwayat_semua,
+        "8": menu_riwayat_per_tiket,
+        "9": menu_riwayat_terbaru,
+        "10": menu_undo,
+        "11": menu_lihat_aksi_terakhir,
+        "12": menu_laporkan_masalah,
+        "13": menu_catat_laporan_berikutnya,
+        "14": menu_lihat_antrean,
+        "15": menu_muat_data_contoh,
     }
     while True:
         tampilan.tampilkan_menu()
@@ -187,7 +377,7 @@ def main():
         elif pilihan in aksi_menu:
             aksi_menu[pilihan]()
         else:
-            print("Pilihan tidak valid. Masukkan angka 0-7.")
+            print("Pilihan tidak valid. Masukkan angka 0-15.")
 
 
 if __name__ == "__main__":
