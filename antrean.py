@@ -12,7 +12,7 @@ Fitur:
 
 import tiket as t
 import riwayat
-import undo
+import undoh 
 
 
 # =====================================================
@@ -187,6 +187,6 @@ def catat_laporan_menjadi_tiket(daftar_tiket, kode):
     )
 
     # Pencatatan laporan menjadi tiket adalah titik final
-    undo.kosongkan_undo()
+    undoh.kosongkan_undo()
 
     return tiket_baru
